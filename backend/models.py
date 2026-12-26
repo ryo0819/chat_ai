@@ -10,7 +10,12 @@ class SessionModel(Base):
     title = Column(String, default="新しいチャット", nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
-    messages = relationship("MessageModel", back_populates="session", cascade="all, delete-orphan")
+    messages = relationship(
+        "MessageModel",
+        back_populates="session",
+        cascade="all, delete-orphan",
+        order_by="MessageModel.id",  # 送信順で返す
+    )
 
 class MessageModel(Base):
     __tablename__ = "messages"

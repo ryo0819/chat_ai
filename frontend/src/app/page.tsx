@@ -23,6 +23,12 @@ export default function Home() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  // 送信の完了を待っている間にセッションが切り替わったかを判定するために使う
+  const activeSessionIdRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    activeSessionIdRef.current = activeSessionId;
+  }, [activeSessionId]);
 
   // 起動時にセッション履歴をロード
   useEffect(() => {
@@ -45,15 +51,22 @@ export default function Home() {
       return;
     }
 
+    // セッションを素早く切り替えたとき、古いリクエストの結果で上書きしないようにする
+    let cancelled = false;
     async function loadMessages() {
       try {
         const data = await fetchMessages(activeSessionId!);
-        setMessages(data);
+        if (!cancelled) {
+          setMessages(data);
+        }
       } catch (error) {
         console.error("メッセージのロードに失敗しました:", error);
       }
     }
     loadMessages();
+    return () => {
+      cancelled = true;
+    };
   }, [activeSessionId]);
 
   // 新しいメッセージが追加されたら一番下までスクロール
@@ -105,6 +118,7 @@ export default function Home() {
       if (sessionId === null) {
         const newSession = await createSession();
         sessionId = newSession.id;
+        activeSessionIdRef.current = sessionId;
         setActiveSessionId(sessionId);
         // 一時的にセッションリストを更新
         setSessions((prev) => [newSession, ...prev]);
@@ -123,8 +137,17 @@ export default function Home() {
       // 3. APIにメッセージを送信し、モックAIレスポンスを取得
       const aiResponse = await sendMessage(sessionId, text);
 
-      // 4. 正式なAIメッセージを反映
-      setMessages((prev) => [...prev, aiResponse]);
+      // 4. 正式なAIメッセージを反映（別のセッションに切り替わっていたら反映しない）
+      if (activeSessionIdRef.current === sessionId) {
+        setMessages((prev) => [...prev, aiResponse]);
+      }
+
+      // 新規セッションを作った直後は、上の useEffect の読み込み結果で
+      // 楽観的に追加したユーザーメッセージが消えることがあるので、サーバーの内容で揃える
+      const savedMessages = await fetchMessages(sessionId);
+      if (activeSessionIdRef.current === sessionId) {
+        setMessages(savedMessages);
+      }
 
       // 5. タイトルの自動変更やセッション状態の同期のため、セッション一覧を再取得
       const updatedSessions = await fetchSessions();
