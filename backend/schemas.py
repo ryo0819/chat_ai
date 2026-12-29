@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from datetime import datetime
 from typing import List, Optional
 
@@ -6,8 +6,10 @@ class MessageBase(BaseModel):
     role: str
     content: str
 
-class MessageCreate(MessageBase):
-    pass
+class MessageCreate(BaseModel):
+    # role はサーバー側で "user" に固定するので、送られてきても使わない
+    role: Optional[str] = None
+    content: str = Field(min_length=1)
 
 class Message(MessageBase):
     id: int

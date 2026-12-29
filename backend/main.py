@@ -1,3 +1,4 @@
+import os
 import time
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,13 +14,22 @@ Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="AI Agent Console API")
 
-# CORS設定 (Next.jsの開発サーバーなどからのアクセスを許可)
+# CORS設定
+# 許可するオリジンは環境変数 CORS_ALLOW_ORIGINS（カンマ区切り）で指定する。
+# 未指定のときは Next.js の開発サーバー (http://localhost:3000) だけを許可する。
+# フロントエンドは Cookie などの認証情報を送らないので allow_credentials は False にする。
+ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("CORS_ALLOW_ORIGINS", "http://localhost:3000").split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # 開発用。本番環境では適切に制限します
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "DELETE"],
+    allow_headers=["Content-Type"],
 )
 
 @app.get("/api/sessions", response_model=List[schemas.SessionList])
